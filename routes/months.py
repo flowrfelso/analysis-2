@@ -3,12 +3,13 @@ import models.months as models
 
 months_bp = Blueprint("months", __name__, url_prefix="/api/months")
 
+# ----- Lấy tất cả tháng -----
 @months_bp.get("/")
 def get_months():
     months = models.get_all_months()
     # Gán danh sách tuần cho từng tháng
     for m in months:
-        m["weeks"] = models.get_month_items(m["id"])
+        m["weeks"] = models.get_month_weeks(m["id"])  # đổi get_month_items → get_month_weeks
     return jsonify(months)
 
 # ----- Lấy chi tiết tháng (kèm tuần) -----
@@ -17,10 +18,10 @@ def get_month(id):
     month = models.get_month(id)
     if not month:
         return jsonify({"error": "Not found"}), 404
-    month["weeks"] = models.get_month_items(id)
+    month["weeks"] = models.get_month_weeks(id)  # đổi get_month_items → get_month_weeks
     return jsonify(month)
 
-# Tạo tháng
+# ----- Tạo tháng -----
 @months_bp.post("/create")
 def create_month():
     data = request.json
@@ -29,7 +30,7 @@ def create_month():
     new_id = models.create_month(data["name"])
     return jsonify({"id": new_id, "message": "Created"}), 201
 
-# Sửa tháng (tên + chọn tuần)
+# ----- Sửa tháng (tên + chọn tuần) -----
 @months_bp.put("/update/<int:id>")
 def update_month(id):
     month = models.get_month(id)
@@ -40,12 +41,14 @@ def update_month(id):
     name = data.get("name")
     week_ids = data.get("weeks", [])  # danh sách id tuần mới
 
-    models.update_month(id, name)
-    models.update_month_weeks(id, week_ids)
+    if name:
+        models.update_month(id, name)
+    if week_ids is not None:
+        models.update_month_weeks(id, week_ids)
 
     return jsonify({"message": "Updated"}), 200
 
-# Xóa tháng
+# ----- Xóa tháng -----
 @months_bp.delete("/delete/<int:id>")
 def delete_month(id):
     if not models.get_month(id):

@@ -16,29 +16,28 @@ def get_month(month_id):
         row = cur.fetchone()
     return dict(row) if row else None
 
-# --- Lấy tuần đã gán cho tháng ---
-def get_month_items(month_id):
+# --- Lấy tuần của tháng ---
+def get_month_weeks(month_id):
     with get_connection() as conn:
         cur = conn.cursor()
         cur.execute("""
-            SELECT w.id, w.name
-            FROM month_items mi
-            JOIN weeks w ON mi.week_id = w.id
-            WHERE mi.month_id = ?
-            ORDER BY w.id
+            SELECT id, name
+            FROM weeks
+            WHERE month_id = ?
+            ORDER BY id
         """, (month_id,))
-        items = [dict(r) for r in cur.fetchall()]
-    return items
+        weeks = [dict(r) for r in cur.fetchall()]
+    return weeks
 
-# --- Lấy tuần chưa thuộc tháng nào (cột bên phải) ---
+# --- Lấy tuần chưa thuộc tháng nào ---
 def get_unassigned_weeks():
     with get_connection() as conn:
         cur = conn.cursor()
         cur.execute("""
-            SELECT w.id, w.name
-            FROM weeks w
-            WHERE w.id NOT IN (SELECT week_id FROM month_items)
-            ORDER BY w.id
+            SELECT id, name
+            FROM weeks
+            WHERE month_id IS NULL
+            ORDER BY id
         """)
         weeks = [dict(r) for r in cur.fetchall()]
     return weeks
@@ -59,25 +58,21 @@ def update_month(month_id, name):
         cur.execute("UPDATE months SET name = ? WHERE id = ?", (name, month_id))
         conn.commit()
 
-# --- Cập nhật danh sách tuần của tháng ---
+# --- Cập nhật tuần của tháng ---
 def update_month_weeks(month_id, week_ids):
     with get_connection() as conn:
         cur = conn.cursor()
-        # Xóa tuần cũ
-        cur.execute("DELETE FROM month_items WHERE month_id = ?", (month_id,))
-        # Thêm tuần mới
+        # Gán tháng cho các tuần mới
+        cur.execute("UPDATE weeks SET month_id = NULL WHERE month_id = ?", (month_id,))
         for wid in week_ids:
-            cur.execute(
-                "INSERT INTO month_items (month_id, week_id) VALUES (?, ?)",
-                (month_id, wid)
-            )
+            cur.execute("UPDATE weeks SET month_id = ? WHERE id = ?", (month_id, wid))
         conn.commit()
 
 # --- Xóa tháng ---
 def delete_month(month_id):
     with get_connection() as conn:
         cur = conn.cursor()
-        # Xóa tuần trước khi xóa tháng
-        cur.execute("DELETE FROM month_items WHERE month_id = ?", (month_id,))
+        # Bỏ tháng của tất cả tuần trước khi xóa tháng
+        cur.execute("UPDATE weeks SET month_id = NULL WHERE month_id = ?", (month_id,))
         cur.execute("DELETE FROM months WHERE id = ?", (month_id,))
         conn.commit()
