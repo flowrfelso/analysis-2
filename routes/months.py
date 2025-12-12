@@ -55,3 +55,8 @@ def delete_month(id):
         return jsonify({"error": "Not found"}), 404
     models.delete_month(id)
     return jsonify({"message": "Deleted"}), 200
+
+@months_bp.get("/unassigned")
+def unassigned_months():
+    months = models.get_unassigned_months()
+    return jsonify(months)

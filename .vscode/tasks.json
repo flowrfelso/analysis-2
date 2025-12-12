@@ -1,0 +1,60 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Run Batch in New External Window",
+            "type": "process", // ⬅️ QUAN TRỌNG: Đặt type là "process"
+            "command": "cmd.exe",
+            
+            "args": [
+                "/C",
+                // Sử dụng lệnh "start" để mở một cửa sổ mới
+                "start",
+                "CMD Title", // Tiêu đề cửa sổ CMD mới
+                "/D", 
+                "${fileDirname}", // ⬅️ Tham số /D (Directory): CD đến thư mục này
+                "${file}"     // Đường dẫn tuyệt đối của tệp .bat
+            ],
+            
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            
+            // ⬅️ Cấu hình hiển thị (Để ẩn terminal VS Code)
+            "presentation": {
+                "reveal": "never", // Không hiển thị terminal tích hợp VS Code
+                "panel": "new",
+                "showReuseMessage": false
+            }
+        },
+        {
+            "label": "Run Current Batch File (CD)",
+            "type": "shell",
+            "command": "cmd.exe",
+            
+            // ⬅️ QUAN TRỌNG 1: Thiết lập thư mục làm việc
+            "options": {
+                // Task sẽ cd đến thư mục chứa tệp đang mở (ví dụ: C:\Users\ADMIN\Desktop\dev\v2\fe)
+                "cwd": "${fileDirname}" 
+            },
+            
+            "args": [
+                "/C",
+                // ⬅️ QUAN TRỌNG 2: Chạy tệp Batch trong thư mục hiện tại
+                // Chúng ta sử dụng ${fileBasename} (chỉ tên tệp) vì đã cd đến thư mục chứa nó
+                "\"${fileBasename}\""
+            ],
+            
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "new",
+                "showReuseMessage": false
+            }
+        }
+    ]
+}

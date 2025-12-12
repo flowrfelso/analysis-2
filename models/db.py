@@ -9,7 +9,6 @@ def get_connection():
     return conn
 
 def init_db(delete_existing=False):
-    # Xoá file db cũ nếu cần
     if delete_existing and os.path.exists(DB_PATH):
         os.remove(DB_PATH)
         print(f"Đã xoá file database cũ: {DB_PATH}")
@@ -17,7 +16,7 @@ def init_db(delete_existing=False):
     conn = get_connection()
     cur = conn.cursor()
 
-    # ===== Bảng stages =====
+    # Stage
     cur.execute("""
     CREATE TABLE IF NOT EXISTS stages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -26,29 +25,29 @@ def init_db(delete_existing=False):
     );
     """)
 
-    # ===== Bảng months =====
+    # Month
     cur.execute("""
     CREATE TABLE IF NOT EXISTS months (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         stage_id INTEGER,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY(stage_id) REFERENCES stages(id) ON DELETE SET NULL
+        FOREIGN KEY(stage_id) REFERENCES stages(id) ON DELETE CASCADE
     );
     """)
 
-    # ===== Bảng weeks =====
+    # Week
     cur.execute("""
     CREATE TABLE IF NOT EXISTS weeks (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
-        month_id INTEGER, -- không còn NOT NULL
+        month_id INTEGER,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY(month_id) REFERENCES months(id) ON DELETE CASCADE
     );
     """)
 
-    # ===== Bảng week_items =====
+    # Week items
     cur.execute("""
     CREATE TABLE IF NOT EXISTS week_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -64,7 +63,7 @@ def init_db(delete_existing=False):
     );
     """)
 
-    # ===== Bảng training_items =====
+    # Training items
     cur.execute("""
     CREATE TABLE IF NOT EXISTS training_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

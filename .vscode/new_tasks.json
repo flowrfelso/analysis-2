@@ -1,0 +1,33 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Run Current Batch File (CD)",
+            "type": "shell",
+            "command": "cmd.exe",
+            
+            // ⬅️ QUAN TRỌNG 1: Thiết lập thư mục làm việc
+            "options": {
+                // Task sẽ cd đến thư mục chứa tệp đang mở (ví dụ: C:\Users\ADMIN\Desktop\dev\v2\fe)
+                "cwd": "${fileDirname}" 
+            },
+            
+            "args": [
+                "/C",
+                // ⬅️ QUAN TRỌNG 2: Chạy tệp Batch trong thư mục hiện tại
+                // Chúng ta sử dụng ${fileBasename} (chỉ tên tệp) vì đã cd đến thư mục chứa nó
+                "\"${fileBasename}\""
+            ],
+            
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "new",
+                "showReuseMessage": false
+            }
+        }
+    ]
+}

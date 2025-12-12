@@ -14,7 +14,7 @@ from models.db import get_connection
 #     for r in parsed_records:
 #         # Kiểm tra trùng với training_items
 #         cur.execute("""
-#             SELECT * FROM training_items 
+#             SELECT * FROM training_items
 #             WHERE day=? AND target=? AND type=? AND lesson=?
 #         """, (r["day"], r["target"], r["type"], r["lesson"]))
 #         existing = cur.fetchone()
@@ -29,9 +29,11 @@ from models.db import get_connection
 #     conn.close()
 #     return new_records, duplicates
 
+
 def compare_with_db(parsed_records, week_ids=None):
     """
-    week_ids: list[int] hoặc None (so sánh toàn bộ)
+    parsed_records: list[dict], dữ liệu parsed từ file
+    week_ids: list[int] tuần cần so sánh, None = tất cả tuần
     """
     conn = get_connection()
     cur = conn.cursor()
@@ -41,21 +43,27 @@ def compare_with_db(parsed_records, week_ids=None):
 
     for r in parsed_records:
         if week_ids:
-            cur.execute("""
-                SELECT * FROM training_items 
-                WHERE day=? AND target=? AND type=? AND lesson=? AND week_id IN ({})
-            """.format(",".join("?"*len(week_ids))),
-            (*[r["day"], r["target"], r["type"], r["lesson"]], *week_ids))
+            placeholders = ",".join("?" for _ in week_ids)
+            # Sửa đổi: Bỏ 'day=?' khỏi mệnh đề WHERE
+            query = f"""
+            SELECT * FROM training_items
+            WHERE target=? AND type=? AND lesson=? AND week_id IN ({placeholders})
+            """
+            # Sửa đổi: Bỏ r["day"] khỏi danh sách tham số
+            cur.execute(query, (*[r["target"], r["type"], r["lesson"]], *week_ids))
         else:
-            cur.execute("""
-                SELECT * FROM training_items 
-                WHERE day=? AND target=? AND type=? AND lesson=?
-            """, (r["day"], r["target"], r["type"], r["lesson"]))
+            # Sửa đổi: Bỏ 'day=?' khỏi mệnh đề WHERE
+            query = """
+            SELECT * FROM training_items
+            WHERE target=? AND type=? AND lesson=?
+            """
+            # Sửa đổi: Bỏ r["day"] khỏi danh sách tham số
+            cur.execute(query, (r["target"], r["type"], r["lesson"]))
 
         existing = cur.fetchone()
         if existing:
             r_dup = r.copy()
-            r_dup["file"] = r["file"]
+            r_dup["file"] = r.get("file")
             r_dup["existingFile"] = existing["file"]
             duplicates.append(r_dup)
         else:

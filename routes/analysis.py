@@ -1,17 +1,38 @@
 from flask import Blueprint, request, jsonify
-import os
-from werkzeug.utils import secure_filename
 from models.compare_with_db import compare_with_db
 from models.parse_docx import parse_docx_file
-from models.stages import get_all_stages, get_stage_items
+import models.stages as stage_models
+import models.months as month_models
+import models.weeks as week_models
+import models.training_items as training_models
+from werkzeug.utils import secure_filename
+import os, json
 
 UPLOAD_FOLDER = "uploads"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 analysis_bp = Blueprint("analysis", __name__, url_prefix="/api/analysis")
 
-@analysis_bp.route("/upload", methods=["POST"])
-def upload_analysis_file():
+# ----- Lấy options để chọn giai đoạn/tháng/tuần -----
+@analysis_bp.get("/options")
+def get_options():
+    stages = stage_models.get_all_stages()
+    result = []
+    for s in stages:
+        # dùng get_months_by_stage để lấy danh sách tháng
+        months = month_models.get_months_by_stage(s["id"])
+        for m in months:
+            # dùng get_month_weeks thay cho get_month_items
+            m["weeks"] = month_models.get_month_weeks(m["id"])
+        s["months"] = months
+        result.append(s)
+    # Thêm danh sách tuần chưa gán tháng
+    unassigned_weeks = week_models.get_unassigned_weeks()
+    return jsonify({"stages": result, "unassigned_weeks": unassigned_weeks})
+
+# ----- Phân tích giáo án -----
+@analysis_bp.route("/analyze", methods=["POST"])
+def analyze_file():
     if "file" not in request.files:
         return jsonify({"error": "No file uploaded"}), 400
 
@@ -20,62 +41,39 @@ def upload_analysis_file():
     filepath = os.path.join(UPLOAD_FOLDER, filename)
     file.save(filepath)
 
-    # Parse file Word
-    parsed = parse_docx_file(filepath)
+    # --- Lấy các mảng id từ FormData ---
+    stage_ids = json.loads(request.form.get("stage_ids", "[]"))
+    month_ids = json.loads(request.form.get("month_ids", "[]"))
+    week_ids = json.loads(request.form.get("week_ids", "[]"))
 
-    # So sánh với DB
-    new_records, duplicates = compare_with_db(parsed)
+    # --- Xác định tất cả tuần cần so sánh ---
+    selected_week_ids = set(week_ids)
+
+    # từ month_ids
+    for mid in month_ids:
+        weeks = month_models.get_month_weeks(mid)
+        selected_week_ids.update(w["id"] for w in weeks)
+
+    # từ stage_ids
+    for sid in stage_ids:
+        months = month_models.get_months_by_stage(sid)
+        for m in months:
+            weeks = month_models.get_month_weeks(m["id"])
+            selected_week_ids.update(w["id"] for w in weeks)
+
+    # Nếu không chọn gì, lấy tất cả tuần
+    if not selected_week_ids:
+        all_weeks = week_models.get_all_weeks()
+        selected_week_ids.update(w["id"] for w in all_weeks)
+
+    # --- Parse file Word ---
+    parsed_records = parse_docx_file(filepath)
+
+    # --- So sánh với DB theo tuần đã chọn ---
+    new_records, duplicates = compare_with_db(parsed_records, list(selected_week_ids))
 
     return jsonify({
         "newRecords": new_records,
         "duplicates": duplicates
     })
 
-@analysis_bp.route("/options", methods=["GET"])
-def analyze_options():
-    """
-    Trả về tree cho checkbox:
-    [
-        {
-            "stage_id": 1,
-            "stage_name": "Giai đoạn A",
-            "months": [
-                {
-                    "month_id": 1,
-                    "month_name": "Tháng 1",
-                    "weeks": [
-                        {"week_id": 1, "week_name": "Tuần 1"},
-                        {"week_id": 2, "week_name": "Tuần 2"}
-                    ]
-                },
-                ...
-            ],
-            "weeks_only": [  # nếu có tuần không thuộc tháng
-                {"week_id": 3, "week_name": "Tuần lẻ"}
-            ]
-        },
-        ...
-    ]
-    """
-    stages = get_all_stages()
-    result = []
-
-    for stage in stages:
-        tree = get_stage_items(stage["id"])
-        stage_entry = {
-            "stage_id": stage["id"],
-            "stage_name": stage["name"],
-            "months": [],
-            "weeks_only": tree.get("weeks_only", [])
-        }
-        for month_id, month_data in tree.items():
-            if month_id == "weeks_only":
-                continue
-            stage_entry["months"].append({
-                "month_id": month_id,
-                "month_name": month_data["month_name"],
-                "weeks": month_data["weeks"]
-            })
-        result.append(stage_entry)
-    
-    return jsonify(result)

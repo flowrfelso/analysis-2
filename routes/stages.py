@@ -1,23 +1,40 @@
 from flask import Blueprint, request, jsonify
 import models.stages as models
+import models.months as month_models
 
 stages_bp = Blueprint("stages", __name__, url_prefix="/api/stages")
 
+# ----- Lấy tất cả giai đoạn + tháng + tuần -----
 @stages_bp.get("/")
 def get_stages():
     stages = models.get_all_stages()
-    for s in stages:
-        s["items"] = models.get_stage_items(s["id"])
-    return jsonify(stages)
+    result = []
 
+    for s in stages:
+        months = month_models.get_months_by_stage(s["id"])
+        result.append({
+            "id": s["id"],
+            "name": s["name"],
+            "months": months   # <-- TRẢ VỀ MONTHS Ở ĐÂY
+        })
+
+    return jsonify(result)
+
+
+# ----- Lấy chi tiết 1 giai đoạn -----
 @stages_bp.get("/<int:id>")
 def get_stage(id):
     stage = models.get_stage(id)
     if not stage:
         return jsonify({"error": "Not found"}), 404
-    stage["items"] = models.get_stage_items(id)
+
+    months = month_models.get_months_by_stage(stage["id"])
+    for m in months:
+        m["weeks"] = month_models.get_month_weeks(m["id"])
+    stage["months"] = months
     return jsonify(stage)
 
+# ----- Tạo giai đoạn -----
 @stages_bp.post("/create")
 def create_stage():
     data = request.json
@@ -26,6 +43,7 @@ def create_stage():
     sid = models.create_stage(data["name"])
     return jsonify({"id": sid, "message": "Created"}), 201
 
+# ----- Cập nhật giai đoạn (tên + tháng) -----
 @stages_bp.put("/update/<int:id>")
 def update_stage(id):
     stage = models.get_stage(id)
@@ -34,23 +52,19 @@ def update_stage(id):
 
     data = request.json
     name = data.get("name")
-    month_week_map = data.get("month_week_map", {})
-    week_only_ids = data.get("week_only_ids", [])
+    month_ids = data.get("month_ids", [])
 
-    month_ids = list(map(int, month_week_map.keys()))
-
-    # Cập nhật tên + gán các tháng
+    # Cập nhật tên và gán các tháng
     models.update_stage(id, name, month_ids)
-
-    # Cập nhật tuần cho các tháng
-    models.update_stage_items(id, month_week_map, week_only_ids)
 
     return jsonify({"message": "Updated"}), 200
 
+# ----- Xóa giai đoạn -----
 @stages_bp.delete("/delete/<int:id>")
 def delete_stage(id):
     stage = models.get_stage(id)
     if not stage:
         return jsonify({"error": "Not found"}), 404
+
     models.delete_stage(id)
     return jsonify({"message": "Deleted"}), 200
